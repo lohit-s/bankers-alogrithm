@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BANKER-OS // Deadlock Avoidance Engine</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+  <canvas id="bgCanvas"></canvas>
+  <div class="scanlines"></div>
+
+  <!-- BOOT SCREEN -->
+  <div class="boot-screen" id="bootScreen">
+    <div class="boot-inner">
+      <div class="boot-logo">BANKER<span>OS</span></div>
+      <div class="boot-sub">DEADLOCK AVOIDANCE ENGINE v3.7.1</div>
+      <div class="boot-bar"><div class="boot-fill" id="bootFill"></div></div>
+      <div class="boot-log" id="bootLog"></div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div class="app hidden" id="app">
+
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="tb-logo">BANKER<span>OS</span></div>
+        <div class="tb-divider"></div>
+        <div class="tb-title">DEADLOCK AVOIDANCE ENGINE</div>
+      </div>
+      <div class="topbar-right">
+        <div class="status-pill" id="systemStatus">
+          <span class="status-dot"></span>
+          <span class="status-text">SYSTEM IDLE</span>
+        </div>
+        <div class="tb-time" id="tbTime"></div>
+      </div>
+    </header>
+
+    <div class="layout">
+
+      <!-- LEFT PANEL -->
+      <aside class="panel left-panel">
+        <div class="panel-header">
+          <span class="ph-icon">◈</span><span>SYSTEM CONFIG</span><span class="ph-line"></span>
+        </div>
+
+        <div class="config-block">
+          <label class="field-label">// PROCESSES</label>
+          <div class="spinbox">
+            <button onclick="adjustVal('numP',-1)">−</button>
+            <input type="number" id="numP" value="4" min="1" max="8"/>
+            <button onclick="adjustVal('numP',1)">+</button>
+          </div>
+        </div>
+
+        <div class="config-block">
+          <label class="field-label">// RESOURCE TYPES</label>
+          <div class="spinbox">
+            <button onclick="adjustVal('numR',-1)">−</button>
+            <input type="number" id="numR" value="3" min="1" max="6"/>
+            <button onclick="adjustVal('numR',1)">+</button>
+          </div>
+        </div>
+
+        <div class="config-block" id="totalBlock" style="display:none;">
+          <label class="field-label">// TOTAL INSTANCES</label>
+          <div id="totalInputs" class="total-inputs"></div>
+        </div>
+
+        <button class="cyber-btn primary full-btn" id="initBtn" onclick="initSystem()">
+          <span class="cb-text">⬡ INITIALIZE SYSTEM</span>
+          <span class="cb-flicker"></span>
+        </button>
+
+        <div class="panel-sep"></div>
+
+        <div class="panel-header">
+          <span class="ph-icon">◈</span><span>PROCESS NODES</span><span class="ph-line"></span>
+        </div>
+        <div class="hex-grid" id="hexGrid">
+          <div class="hex-idle">Initialize to<br/>view nodes</div>
+        </div>
+
+        <div class="panel-sep"></div>
+
+        <div id="availHeaderWrap" style="display:none;">
+          <div class="panel-header">
+            <span class="ph-icon">◈</span><span>AVAILABLE</span><span class="ph-line"></span>
+          </div>
+          <div class="avail-display" id="availDisplay"></div>
+          <div class="panel-sep"></div>
+        </div>
+
+        <button class="cyber-btn danger full-btn" id="resetBtn" onclick="hardReset()" style="display:none;">
+          ↺ HARD RESET
+        </button>
+      </aside>
+
+      <!-- CENTER PANEL -->
+      <main class="panel center-panel">
+        <div class="empty-state" id="emptyState">
+          <div class="es-anim">
+            <div class="es-hex">⬡</div>
+            <div class="es-ring r1"></div>
+            <div class="es-ring r2"></div>
+            <div class="es-ring r3"></div>
+          </div>
+          <div class="es-title">AWAITING INITIALIZATION</div>
+          <div class="es-sub">Configure system parameters on the left panel<br/>and hit INITIALIZE SYSTEM to begin</div>
+        </div>
+
+        <div id="matrixArea" style="display:none;">
+          <div class="matrix-card" id="allocCard">
+            <div class="mc-header">
+              <div class="mc-title"><span class="mc-dot alloc-dot"></span>ALLOCATION MATRIX</div>
+              <div class="mc-sub">Currently held resources per process</div>
+            </div>
+            <div class="matrix-scroll" id="allocMatrix"></div>
+          </div>
+
+          <div class="matrix-card" id="maxCard">
+            <div class="mc-header">
+              <div class="mc-title"><span class="mc-dot max-dot"></span>MAXIMUM MATRIX</div>
+              <div class="mc-sub">Maximum resource demand per process</div>
+            </div>
+            <div class="matrix-scroll" id="maxMatrix"></div>
+          </div>
+
+          <div class="matrix-card hidden-card" id="needCard">
+            <div class="mc-header">
+              <div class="mc-title">
+                <span class="mc-dot need-dot"></span>NEED MATRIX
+                <span class="auto-tag">AUTO-COMPUTED</span>
+              </div>
+              <div class="mc-sub">Need = Maximum − Allocation</div>
+            </div>
+            <div class="matrix-scroll" id="needMatrix"></div>
+          </div>
+
+          <div class="action-row" id="actionRow">
+            <button class="cyber-btn secondary" onclick="computeNeedMatrix()">
+              ⟳ GENERATE NEED MATRIX
+            </button>
+            <button class="cyber-btn primary" id="safeBtn" onclick="findSafeSequence()" style="display:none;">
+              ▶ FIND SAFE SEQUENCE
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- RIGHT PANEL -->
+      <aside class="panel right-panel">
+        <div class="panel-header">
+          <span class="ph-icon">◈</span><span>ANALYSIS OUTPUT</span><span class="ph-line"></span>
+        </div>
+
+        <div class="rp-idle" id="rpIdle">
+          <div class="rp-scan"></div>
+          <div class="rp-icon">◌</div>
+          <div class="rp-text">STANDBY</div>
+          <div class="rp-sub">Run the safety algorithm<br/>to populate this panel</div>
+        </div>
+
+        <div id="resultArea" style="display:none;">
+          <!-- Verdict -->
+          <div class="verdict-box" id="verdictBox">
+            <div class="vb-label">SYSTEM STATE VERDICT</div>
+            <div class="vb-state" id="verdictState"></div>
+          </div>
+
+          <!-- Safe Sequence Chain -->
+          <div class="seq-section" id="seqSection" style="display:none;">
+            <div class="panel-header" style="margin-top:1rem;">
+              <span class="ph-icon">◈</span><span>SAFE SEQUENCE</span><span class="ph-line"></span>
+            </div>
+            <div class="chain-nodes" id="chainNodes"></div>
+          </div>
+
+          <!-- Execution Log -->
+          <div class="panel-header" style="margin-top:1rem;">
+            <span class="ph-icon">◈</span><span>EXECUTION LOG</span><span class="ph-line"></span>
+          </div>
+          <div class="log-entries" id="logEntries"></div>
+
+          <!-- Request Sim -->
+          <div class="req-sim">
+            <div class="panel-header" style="margin-top:1rem;">
+              <span class="ph-icon">◈</span><span>REQUEST SIMULATOR</span><span class="ph-line"></span>
+            </div>
+            <div class="req-row">
+              <div class="req-field">
+                <label class="field-label">PROCESS</label>
+                <select id="reqProc" class="cyber-select"></select>
+              </div>
+              <div id="reqResFields" class="req-res-fields"></div>
+            </div>
+            <button class="cyber-btn accent full-btn" onclick="simulateRequest()">
+              ⚡ SIMULATE REQUEST
+            </button>
+            <div class="req-result" id="reqResult" style="display:none;"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
